@@ -1,0 +1,135 @@
+# =========================
+# AliceLM configuration: GQA Test
+# =========================
+schema_version: 1
+
+model:
+  n_dim: 768
+  num_layers: 10
+  dropout: 0.0
+  bias: false       # Usually false for modern LLMs, set true if your logic requires it
+  mlp_expansion_factor: 3
+  tokenizer: null  # Set to your tokenizer path
+  vocab_size: 50263
+  
+  # Heads
+  n_heads: 48
+  n_kv_heads: 6     # 8:1 GQA ratio
+
+  # MLA / LoRA specific params (kept for the MLA layers)
+  q_lora_rank: 128
+  kv_lora_rank: 64
+  qk_nope_head_dim: 32
+  qk_rope_head_dim: 32
+  attn_impl: naive
+
+  original_seq_len: 2048
+  beta_fast: 32.0
+  beta_slow: 1.0
+  rope_theta: 10000.0
+  rope_factor: 1.0
+  mscale: 1.0
+
+  # MoE (Disabled for this attention unit test)
+  moe_enable: false
+  moe_gate_aux_loss_alpha: 0.001
+
+  # Byte stuff (Disabled)
+  byte_level_embeddings: false
+
+  # MTP (Disabled for unit test)
+  num_mtp_heads: 0
+
+attention_defaults:
+  GQA:
+    dim: ${model.n_dim}
+    n_heads: ${model.n_heads}
+    n_kv_heads: ${model.n_kv_heads}
+    head_dim: 96
+    bias: false
+
+  # Established layer for stability check
+  MLA:
+    dim: ${model.n_dim}
+    n_heads: ${model.n_heads}
+    q_lora_rank: ${model.q_lora_rank}
+    kv_lora_rank: ${model.kv_lora_rank}
+    qk_nope_head_dim: ${model.qk_nope_head_dim}
+    qk_rope_head_dim: ${model.qk_rope_head_dim}
+    attn_impl: ${model.attn_impl}
+
+  # Kept just in case you want to swap one in
+  Mamba2:
+    dim: ${model.n_dim}
+    state_dim: 64
+    conv_size: 4
+    expand: 2
+    headdim: 32
+
+attention_presets:
+  GQA:   { type: GQA,       overrides: { } }
+  MLA:   { type: MLA,       overrides: { } }
+  M2:    { type: Mamba2,    overrides: { } }
+
+# 8 Layers: All GQA
+layer_attention:
+  - GQA
+  - GQA
+  - GQA
+  - GQA
+  - GQA
+  - GQA
+  - GQA
+  - GQA
+  - GQA
+  - GQA
+
+training:
+  batch_size: 64
+  accumulation_steps: 1
+  max_sequence_length: 1024 # Small seq len for fast debugging
+  learning_rate: 3.0e-4
+  warmup_steps: 100
+  max_steps: 15000
+  weight_decay: 0.03
+  clip_grad_norm: 3.0
+
+  liger_lse_square_scale: 3.0e-4
+  liger_softcap: 50.0
+  liger_return_z_loss: true
+
+  mtp_gamma: 0.4
+
+optimizer:
+  name: muon
+  muon_lr: 0.005
+  muon_weight_decay: 1.0e-2
+  muon_momentum: 0.95
+
+  adam_lr: 2.0e-4
+  adam_weight_decay: 1.0e-3
+  adam_betas: [0.9, 0.99]
+  adam_eps: 1.0e-8
+
+data:
+  dataset_name: ArmelR/the-pile-splitted
+  dataset_config_name: ["Wikipedia (en)"]
+  mixture_weights: [1.0]
+  text_field: text
+  dataset_split: train
+  streaming: false
+  packing: multistream
+  eval_split_name: train
+  cache_dir: null  # Set to your cache directory
+  shuffle_buffer_size: 50000
+  num_workers: 1
+
+logging:
+  tensorboard_dir: runs/EXPERIMENT_NAME
+  log_interval: 250
+  eval_interval: 1000
+
+checkpointing:
+  save_dir: checkpoints/EXPERIMENT_NAME
+  save_interval: 1000
+  keep_top_k: 2

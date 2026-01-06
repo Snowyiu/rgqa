@@ -1,0 +1,13 @@
+# Core dependencies
+torch>=2.0.0
+triton>=2.0.0
+
+# Attention
+flash-attn>=2.0.0
+
+# Optimizations
+grouped-gemm>=0.1.0
+
+# (Optional) For development and testing
+# pytest>=7.0.0
+# pytest-cov>=4.0.0
